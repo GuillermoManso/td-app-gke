@@ -1,0 +1,8 @@
+.git
+.github
+k8s
+README.md
+__pycache__/
+*.pyc
+# Nunca meter claves de service account en la imagen
+*.json

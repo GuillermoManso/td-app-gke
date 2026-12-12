@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+.venv/
+# Claves de service account: van en el secret GCP_SA_KEY, nunca en el repo
+*.json

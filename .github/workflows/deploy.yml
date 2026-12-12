@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+      - master
+  workflow_dispatch:
 
 env:
   PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
@@ -16,12 +18,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - name: Checkout code
-      uses: actions/checkout@v3
+      uses: actions/checkout@v4
+
     - name: Authenticate with Google Cloud
-      uses: google-github-actions/auth@v3
+      uses: google-github-actions/auth@v2
       with:
         credentials_json: ${{ secrets.GCP_SA_KEY }}
-    - uses: "google-github-actions/setup-gcloud@v3"
+
+    - uses: "google-github-actions/setup-gcloud@v2"
       with:
         install_components: "gke-gcloud-auth-plugin"
 
@@ -30,8 +34,7 @@ jobs:
 
     - name: Build and push Docker image
       run: |
-        docker build -t $IMAGE_NAME:$GITHUB_SHA .
-        docker build -t $IMAGE_NAME:latest .
+        docker build -t $IMAGE_NAME:$GITHUB_SHA -t $IMAGE_NAME:latest .
         docker push $IMAGE_NAME:$GITHUB_SHA
         docker push $IMAGE_NAME:latest
 
@@ -39,6 +42,9 @@ jobs:
       env:
         CLOUDSDK_CONTAINER_USE_APPLICATION_DEFAULT_CREDENTIALS: true
       run: |
-        gcloud container clusters get-credentials $GKE_CLUSTER --zone $GKE_ZONE
+        gcloud container clusters get-credentials $GKE_CLUSTER --zone $GKE_ZONE --project $PROJECT_ID
         kubectl apply -f k8s/deployment.yaml
         kubectl apply -f k8s/service.yaml
+        # Fuerza un rollout con la imagen de este commit (si no, los pods siguen con la "latest" antigua)
+        kubectl set image deployment/python-appgke python-appgke=$IMAGE_NAME:$GITHUB_SHA
+        kubectl rollout status deployment/python-appgke --timeout=180s
